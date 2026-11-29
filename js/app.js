@@ -155,6 +155,7 @@ function viewHome() {
              <span><strong>מילים שצריך לחזק</strong><span>${weak.length} מילים מחכות לחזרה</span></span>
            </button>`
         : ""}
+      ${testBannerHtml()}
       <div class="modes">
         <button class="mode ocean" type="button" onclick="Actions.go('learn', {learnFilter:'all', learnIndex:0, learnFlipped:false, lastLearnId:null})">
           <span class="mi">📖</span><b>ללמוד</b><small>כרטיסיות עם תמונה</small>
@@ -263,6 +264,131 @@ function startChoiceRound(kind, total, mixed) {
   return { questions, index: 0, correct: 0, finished: false, kind };
 }
 
+function assignMixedTypes(n) {
+  const base = ["en-he", "he-en", "listen", "spell"];
+  const types = [];
+  for (let i = 0; i < n; i++) types.push(base[i % base.length]);
+  return shuffle(types);
+}
+
+function startFullTest(words, opts) {
+  const seen = new Set();
+  const list = shuffle(words.slice()).filter((w) => {
+    if (!w || seen.has(w.id)) return false;
+    seen.add(w.id);
+    return true;
+  });
+  const types = assignMixedTypes(list.length);
+  const questions = list.map((w, i) => ({
+    word: w,
+    type: types[i],
+    options: shuffle([w, ...otherWords(w.id, 3)]),
+    picked: null,
+    done: false,
+    ok: false,
+    hint: 0,
+    hintText: "",
+    input: "",
+    played: false
+  }));
+  return {
+    questions,
+    index: 0,
+    correct: 0,
+    finished: false,
+    kind: "mix",
+    retry: !!(opts && opts.retry),
+    startedAt: Date.now()
+  };
+}
+
+function serializeTest(pack) {
+  if (!pack || !pack.questions) return null;
+  return {
+    questions: pack.questions.map((q) => ({
+      id: q.word.id,
+      type: q.type,
+      optionIds: (q.options || []).map((o) => o.id),
+      picked: q.picked,
+      done: !!q.done,
+      ok: !!q.ok,
+      hint: q.hint || 0,
+      hintText: q.hintText || "",
+      input: q.input || ""
+    })),
+    index: pack.index,
+    correct: pack.correct,
+    finished: !!pack.finished,
+    kind: pack.kind || "mix",
+    retry: !!pack.retry,
+    startedAt: pack.startedAt || Date.now()
+  };
+}
+
+function hydrateTest(raw) {
+  if (!raw || !Array.isArray(raw.questions) || !raw.questions.length) return null;
+  const questions = raw.questions.map((q) => {
+    const word = WORD_BY_ID[q.id];
+    if (!word) return null;
+    let options = (q.optionIds || []).map((id) => WORD_BY_ID[id]).filter(Boolean);
+    if (q.type !== "spell" && options.length < 4) {
+      options = shuffle([word, ...otherWords(word.id, 3)]);
+    }
+    return {
+      word,
+      type: q.type,
+      options,
+      picked: q.picked,
+      done: !!q.done,
+      ok: !!q.ok,
+      hint: q.hint || 0,
+      hintText: q.hintText || "",
+      input: q.input || "",
+      played: false
+    };
+  }).filter(Boolean);
+  if (!questions.length) return null;
+  const correct = questions.filter((q) => q.ok).length;
+  let index = Math.max(0, Math.min(raw.index || 0, questions.length - 1));
+  const finished = !!raw.finished || (index >= questions.length);
+  if (finished) index = Math.max(0, questions.length - 1);
+  return {
+    questions,
+    index,
+    correct,
+    finished,
+    kind: raw.kind || "mix",
+    retry: !!raw.retry,
+    startedAt: raw.startedAt || Date.now()
+  };
+}
+
+function savePackIfTest() {
+  if (state.view !== "test" || !state.test) return;
+  Store.saveTest(serializeTest(state.test));
+}
+
+function savedTestPack() {
+  return hydrateTest(Store.loadTest());
+}
+
+function testBannerHtml() {
+  const pack = savedTestPack();
+  if (!pack) return "";
+  const n = pack.questions.length;
+  if (pack.finished) {
+    return `<button class="review-banner test-banner" type="button" onclick="Actions.startTest()">
+      <span class="emoji">🎯</span>
+      <span><strong>סיכום המבחן האחרון</strong><span>${pack.correct} נכונות מתוך ${n} — לחצו כדי לראות</span></span>
+    </button>`;
+  }
+  const qnum = pack.index + 1;
+  return `<button class="review-banner test-banner" type="button" onclick="Actions.startTest()">
+    <span class="emoji">📝</span>
+    <span><strong>מבחן באמצע</strong><span>שאלה ${qnum} מתוך ${n} — אפשר להמשיך</span></span>
+  </button>`;
+}
+
 function viewChoice(pack, title, back) {
   if (!pack) return viewHome();
   if (pack.finished) return viewRecap(pack, title, back);
@@ -351,7 +477,9 @@ function viewChoice(pack, title, back) {
   const node = el(`
     <div>
       ${topbar(title, "home")}
-      <div class="learn-meta">שאלה ${pack.index + 1} מתוך ${pack.questions.length} · נכון ${pack.correct}</div>
+      <div class="learn-meta">${state.view === "test" ? `שאלה ${pack.index + 1} מתוך ${pack.questions.length}` : `שאלה ${pack.index + 1} מתוך ${pack.questions.length} · נכון ${pack.correct}`}</div>
+      ${state.view === "test" ? `<div class="bar test-bar" role="progressbar" aria-valuenow="${pack.index + 1}" aria-valuemax="${pack.questions.length}"><span style="width:${Math.round(((pack.index + (q.done ? 1 : 0)) / pack.questions.length) * 100)}%"></span></div>
+      <div class="test-tools"><span>נכון ${pack.correct}</span><button type="button" class="text-link" onclick="Actions.confirmNewTest()">התחל מחדש</button></div>` : ""}
       <div class="prompt-card">${prompt}</div>
       ${body}
       ${fb}
@@ -360,12 +488,12 @@ function viewChoice(pack, title, back) {
   if (isSpell && !locked) {
     const box = $("#spellBox", node);
     setTimeout(() => box && box.focus(), 50);
-    box.addEventListener("input", () => { q.input = box.value; });
+    box.addEventListener("input", () => { q.input = box.value; savePackIfTest(); });
     box.addEventListener("keydown", (e) => {
       if (e.key === "Enter") { e.preventDefault(); Actions.submitSpell(); }
     });
   }
-  if (isListen && !q.played) {
+  if (isListen && !q.played && !locked) {
     q.played = true;
     setTimeout(() => AudioPlayer.play(w.id, "en"), 280);
   }
@@ -375,11 +503,28 @@ function viewChoice(pack, title, back) {
 function viewRecap(pack, title) {
   const n = pack.questions.length;
   const c = pack.correct;
-  const pct = Math.round((c / n) * 100);
-  const perfect = c === n;
+  const pct = n ? Math.round((c / n) * 100) : 0;
+  const perfect = c === n && n > 0;
   const msg = perfect ? "מושלם, אבנר!" : c >= n * 0.7 ? "יפה מאוד!" : "התקדמות יפה, נמשיך לחזק";
   if (perfect && !pack._confetti) { pack._confetti = true; setTimeout(confetti, 80); }
   const missed = pack.questions.filter((q) => !q.ok).map((q) => q.word);
+  const isTest = state.view === "test" || pack.kind === "mix";
+  const missedBlock = missed.length ? (isTest
+    ? `<div class="missed-list"><h3>מילים שכדאי לחזור עליהן (${missed.length})</h3>${missed.map((w) => {
+        const i = WORDS.indexOf(w);
+        return `<div class="wrow"><div class="we" style="background:${emojiBg(i < 0 ? 0 : i)}">${w.emoji}</div><div class="meta"><span class="e">${escapeHtml(w.en)}</span><span class="h">${escapeHtml(w.he)}</span></div></div>`;
+      }).join("")}</div>`
+    : `<p>כדאי לחזור על: ${missed.map((w) => `<b>${escapeHtml(w.en)}</b>`).join(" · ")}</p>`) : "";
+  const actions = isTest
+    ? `<div class="modal-actions recap-actions">
+         <button class="btn white" type="button" onclick="Actions.go('home')">לבית</button>
+         <button class="btn" type="button" onclick="Actions.startTest(true)">${pack.retry ? "מבחן מלא חדש" : "מבחן חדש"}</button>
+       </div>
+       ${missed.length ? `<button class="btn gold wide retry-wrong" type="button" onclick="Actions.retryWrong()">לחזור רק על הטעויות (${missed.length})</button>` : ""}`
+    : `<div class="modal-actions">
+         <button class="btn white" type="button" onclick="Actions.go('home')">לבית</button>
+         <button class="btn" type="button" onclick="Actions.replay()">עוד סיבוב</button>
+       </div>`;
   return el(`
     <div>
       ${topbar(title, "home")}
@@ -387,12 +532,9 @@ function viewRecap(pack, title) {
         <div class="big">${perfect ? "🎉" : "🌟"}</div>
         <h2>${msg}</h2>
         <div class="score-num" dir="ltr">${c} / ${n}</div>
-        <p>${pct}% תשובות נכונות</p>
-        ${missed.length ? `<p>כדאי לחזור על: ${missed.map((w) => `<b>${escapeHtml(w.en)}</b>`).join(" · ")}</p>` : ""}
-        <div class="modal-actions">
-          <button class="btn white" type="button" onclick="Actions.go('home')">לבית</button>
-          <button class="btn" type="button" onclick="Actions.replay()">עוד סיבוב</button>
-        </div>
+        <p>${pct}% תשובות נכונות${pack.retry ? " · חזרה על טעויות" : ""}</p>
+        ${missedBlock}
+        ${actions}
       </div>
     </div>`);
 }
@@ -533,6 +675,7 @@ function pickAnswer(id) {
     AudioPlayer.playBoth(q.word.id);
     if (res.mastered || res.sessionStreak > 0 && res.sessionStreak % 5 === 0) confetti();
   }
+  savePackIfTest();
   render();
 }
 
@@ -554,6 +697,7 @@ function submitSpell() {
     const res = Store.record(q.word.id, true);
     AudioPlayer.playBoth(q.word.id);
     if (res.mastered || res.sessionStreak % 5 === 0) confetti();
+    savePackIfTest();
   } else {
     q.hint += 1;
     if (q.hint === 1) {
@@ -568,6 +712,7 @@ function submitSpell() {
       q.hintText = `התשובה: ${q.word.en}`;
       Store.record(q.word.id, false);
     }
+    savePackIfTest();
   }
   render();
 }
@@ -580,6 +725,7 @@ function nextQ() {
   } else {
     pack.index += 1;
   }
+  savePackIfTest();
   render();
 }
 
@@ -595,7 +741,7 @@ function replay() {
   if (state.view === "quiz") Actions.startQuiz();
   else if (state.view === "listen") Actions.startListen();
   else if (state.view === "spell") Actions.startSpell();
-  else if (state.view === "test") Actions.startTest();
+  else if (state.view === "test") Actions.startTest(true);
   else Actions.go("home");
 }
 
@@ -692,9 +838,41 @@ const Actions = {
     state.spell = startChoiceRound("spell", 8, false);
     go("spell");
   },
-  startTest() {
-    state.test = startChoiceRound("mix", 12, true);
+  startTest(forceNew) {
+    if (!forceNew) {
+      const saved = savedTestPack();
+      if (saved) {
+        state.test = saved;
+        go("test");
+        return;
+      }
+    }
+    Store.clearTest();
+    state.test = startFullTest(WORDS, { retry: false });
+    Store.saveTest(serializeTest(state.test));
     go("test");
+  },
+  retryWrong() {
+    const pack = state.test;
+    if (!pack) return;
+    const missed = pack.questions.filter((q) => !q.ok).map((q) => q.word);
+    if (!missed.length) return;
+    Store.clearTest();
+    state.test = startFullTest(missed, { retry: true });
+    Store.saveTest(serializeTest(state.test));
+    go("test");
+  },
+  confirmNewTest() {
+    state.modal = {
+      icon: "🎯",
+      title: "להתחיל מבחן מחדש?",
+      text: "ההתקדמות במבחן הנוכחי תימחק, ותתחילו שוב את כל 44 המילים.",
+      cancel: "ביטול",
+      ok: "מבחן חדש",
+      danger: true,
+      fn: () => { Store.clearTest(); Actions.startTest(true); }
+    };
+    render();
   },
   startReview() {
     go("learn", { learnFilter: "weak", learnIndex: 0, learnFlipped: false, lastLearnId: null });

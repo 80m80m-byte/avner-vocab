@@ -1,5 +1,6 @@
 const Store = (() => {
   const KEY = "avner-vocab-v1";
+  const TEST_KEY = "avner-vocab-test-v1";
 
   const empty = () => ({
     words: {},
@@ -158,6 +159,27 @@ const Store = (() => {
   function reset() {
     data = empty();
     save();
+    clearTest();
+  }
+
+  function saveTest(obj) {
+    try {
+      if (obj == null) localStorage.removeItem(TEST_KEY);
+      else localStorage.setItem(TEST_KEY, JSON.stringify(obj));
+    } catch (e) {}
+  }
+
+  function loadTest() {
+    try {
+      const raw = localStorage.getItem(TEST_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearTest() {
+    try { localStorage.removeItem(TEST_KEY); } catch (e) {}
   }
 
   load();
@@ -175,6 +197,9 @@ const Store = (() => {
     masteredCount,
     weakWords,
     reset,
-    todayStr
+    todayStr,
+    saveTest,
+    loadTest,
+    clearTest
   };
 })();

@@ -637,3 +637,36 @@ h1, h2, h3 { margin: 0; font-weight: 800; }
   .board { gap: 12px; }
   .mcard .back .txt { font-size: 1rem; }
 }
+
+.test-banner { background: #eaf2ff; border-color: #b9d0f7; }
+.bar.test-bar { height: 10px; margin: 0 0 8px; }
+.test-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.text-link {
+  color: var(--ocean-dark);
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  min-height: 36px;
+}
+.missed-list {
+  text-align: right;
+  margin: 8px 0 16px;
+}
+.missed-list h3 {
+  font-size: 1rem;
+  margin: 8px 0 10px;
+  text-align: center;
+}
+.missed-list .wrow { box-shadow: none; border: 1px solid var(--line); }
+.round-recap .retry-wrong { margin-top: 10px; }
+.round-recap .recap-actions { margin-top: 4px; }
