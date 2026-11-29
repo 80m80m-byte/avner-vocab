@@ -275,6 +275,9 @@ function viewChoice(pack, title, back) {
   const isSpell = q.type === "spell";
   const i = WORDS.indexOf(w);
   const bg = emojiBg(i);
+  // Reveal the word picture only after an answer (or in spelling, where it is the prompt).
+  // Otherwise the same emoji on the prompt and the correct option gives the answer away.
+  const showPromptPic = isSpell || locked;
 
   let prompt;
   if (isSpell) {
@@ -282,23 +285,23 @@ function viewChoice(pack, title, back) {
       <div class="q-label">כתבו באנגלית</div>
       <div class="pic" style="background:${bg}">${w.emoji}</div>
       <div class="word-he">${escapeHtml(w.he)}</div>
-        ${audioButtons(w.id, false, ['he'])}`;
+      ${audioButtons(w.id, false, ['he'])}`;
   } else if (isListen) {
     prompt = `
       <div class="q-label">מה המילה ששמעתם?</div>
       <div class="pic" style="background:#dcebff">👂</div>
-      <div class="word-en" style="font-size:1.3rem">?</div>
+      <div class="word-en" style="font-size:1.3rem">${locked ? escapeHtml(w.en) : "?"}</div>
       ${audioButtons(w.id, false, ['en'])}`;
   } else if (isHeEn) {
     prompt = `
       <div class="q-label">מה באנגלית?</div>
-      <div class="pic" style="background:${bg}">${w.emoji}</div>
+      ${showPromptPic ? `<div class="pic" style="background:${bg}">${w.emoji}</div>` : ""}
       <div class="word-he">${escapeHtml(w.he)}</div>
       ${audioButtons(w.id, false, ['he'])}`;
   } else {
     prompt = `
       <div class="q-label">מה בעברית?</div>
-      <div class="pic" style="background:${bg}">${w.emoji}</div>
+      ${showPromptPic ? `<div class="pic" style="background:${bg}">${w.emoji}</div>` : ""}
       <div class="word-en">${escapeHtml(w.en)}</div>
       ${audioButtons(w.id, false, ["en"])}`;
   }
@@ -314,9 +317,10 @@ function viewChoice(pack, title, back) {
       ${!locked ? `<button class="btn wide" type="button" onclick="Actions.submitSpell()">בדיקה</button>` : ""}`;
   } else {
     const showEn = isHeEn;
+    const pictureOnly = isListen;
     body = `<div class="options">
-      ${q.options.map((opt) => {
-        let cls = "option";
+      ${q.options.map((opt, optIdx) => {
+        let cls = "option " + (pictureOnly ? "pic-only" : "text-only");
         if (locked) {
           if (opt.id === w.id) cls += " correct";
           else if (q.picked === opt.id) cls += " wrong";
@@ -324,10 +328,17 @@ function viewChoice(pack, title, back) {
         }
         const label = showEn ? opt.en : opt.he;
         const enCls = showEn ? "en" : "";
-        return `<button class="${cls}" type="button" ${locked ? "disabled" : ""} onclick="Actions.pick('${opt.id}')">
-          <span class="oe">${opt.emoji}</span>
-          <span class="ot ${enCls}">${escapeHtml(label)}</span>
-        </button>`;
+        // No aria/title with the answer word — that would leak it.
+        const aria = pictureOnly && !locked ? `aria-label="אפשרות ${optIdx + 1}"` : "";
+        let inner;
+        if (pictureOnly) {
+          inner = `<span class="oe">${opt.emoji}</span>` +
+            (locked ? `<span class="ot ${isHeEn ? "en" : ""}">${escapeHtml(isHeEn ? opt.en : opt.he)}</span>` : "");
+        } else {
+          inner = (locked ? `<span class="oe">${opt.emoji}</span>` : "") +
+            `<span class="ot ${enCls}">${escapeHtml(label)}</span>`;
+        }
+        return `<button class="${cls}" type="button" ${aria} ${locked ? "disabled" : ""} onclick="Actions.pick('${opt.id}')">${inner}</button>`;
       }).join("")}
     </div>`;
   }

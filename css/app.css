@@ -430,6 +430,16 @@ h1, h2, h3 { margin: 0; font-weight: 800; }
 .option:active { transform: scale(0.97); }
 .option .oe { font-size: 2rem; line-height: 1; }
 .option .ot { font-weight: 700; font-size: 1rem; line-height: 1.25; }
+.option.text-only {
+  min-height: 92px;
+  padding: 16px 12px;
+}
+.option.text-only .ot { font-size: 1.15rem; }
+.option.pic-only {
+  min-height: 118px;
+  padding: 16px 8px;
+}
+.option.pic-only .oe { font-size: 2.6rem; }
 .option.correct { border-color: var(--mint); background: #e8fbf3; }
 .option.wrong { border-color: var(--coral); background: #ffece9; }
 .option.dim { opacity: 0.45; }
