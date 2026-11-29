@@ -1,0 +1,13 @@
+{
+  "name": "אוצר המילים של אבנר",
+  "short_name": "אוצר של אבנר",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f7ff",
+  "theme_color": "#2b79e6",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
