@@ -12,9 +12,9 @@ EN_DIR.mkdir(parents=True, exist_ok=True)
 HE_DIR.mkdir(parents=True, exist_ok=True)
 TIMINGS_PATH = ROOT / "audio" / "blog" / "timings.json"
 
-EN_VOICE = "en-US-JennyNeural"
-HE_VOICE = "he-IL-HilaNeural"
-RATE = "-10%"
+from audio_process import EN_VOICE, HE_VOICE, RATE, process_mp3, SETTINGS
+STAMP = "{en_voice}|{he_voice}|{rate}|{process}".format(**SETTINGS)
+
 
 import subprocess as _sp
 
@@ -67,7 +67,8 @@ async def synth(text, voice, path, collect=True):
             if len(audio) < 400:
                 raise RuntimeError(f"too small: {len(audio)}")
             path.write_bytes(audio)
-            return words, len(audio)
+            words = process_mp3(path, words)
+            return words, path.stat().st_size
         except Exception as e:
             last_err = e
             if path.exists():
@@ -84,7 +85,7 @@ async def main():
         except Exception:
             timings = {}
 
-    sem = asyncio.Semaphore(6)
+    sem = asyncio.Semaphore(4)
     failed = []
 
     async def one(pid, en, he):
@@ -92,20 +93,25 @@ async def main():
             rec = timings.get(pid, {})
             if en:
                 p = EN_DIR / f"{pid}.mp3"
-                need = (not p.exists()) or p.stat().st_size < 400 or "en" not in rec
+                fresh = rec.get("en", {}).get("stamp") == STAMP
+                need = (not p.exists()) or p.stat().st_size < 400 or not fresh
                 if need:
                     words, size = await synth(en, EN_VOICE, p)
-                    rec["en"] = {"words": words}
+                    rec["en"] = {"words": words, "stamp": STAMP}
                     print(f"EN {pid:32s} {size:6d}  {en!r}")
             if he:
                 p = HE_DIR / f"{pid}.mp3"
-                need = (not p.exists()) or p.stat().st_size < 400 or "he" not in rec
+                fresh = rec.get("he", {}).get("stamp") == STAMP
+                need = (not p.exists()) or p.stat().st_size < 400 or not fresh
                 if need:
                     words, size = await synth(he, HE_VOICE, p)
-                    rec["he"] = {"words": words}
+                    rec["he"] = {"words": words, "stamp": STAMP}
                     print(f"HE {pid:32s} {size:6d}  {he!r}")
             if rec:
                 timings[pid] = rec
+                # Flush often so a crash can resume without regenerating finished files.
+                if sum(1 for v in timings.values() if v.get("en", {}).get("stamp") == STAMP) % 25 == 0:
+                    TIMINGS_PATH.write_text(json.dumps(timings, ensure_ascii=False, indent=0))
 
     tasks = [one(pid, en, he) for pid, en, he in PHRASES]
     results = await asyncio.gather(*tasks, return_exceptions=True)
@@ -122,7 +128,7 @@ async def main():
         if he and (not (HE_DIR / f"{pid}.mp3").exists() or (HE_DIR / f"{pid}.mp3").stat().st_size < 400):
             missing.append(f"he/{pid}")
     print("---")
-    print(f"phrases={len(PHRASES)} failed={len(failed)} missing={len(missing)}")
+    print(f"phrases={len(PHRASES)} failed={len(failed)} missing={len(missing)} stamp={STAMP}")
     print(f"en files={len(list(EN_DIR.glob('*.mp3')))} he files={len(list(HE_DIR.glob('*.mp3')))}")
     for m in missing:
         print("MISSING", m)

@@ -36,7 +36,7 @@ const BlogAudio = (() => {
   function load() {
     if (timings) return Promise.resolve(timings);
     if (!loading) {
-      loading = fetch("audio/blog/timings.json?v=4")
+      loading = fetch("audio/blog/timings.json?v=6")
         .then((r) => (r.ok ? r.json() : {}))
         .catch(() => ({}))
         .then((j) => { timings = j || {}; return timings; });
@@ -122,7 +122,7 @@ const BlogAudio = (() => {
       const v = voices.find((x) => (x.lang || "").toLowerCase().startsWith(lang === "he" ? "he" : "en-us")) ||
         voices.find((x) => (x.lang || "").toLowerCase().startsWith(lang === "he" ? "he" : "en"));
       if (v) u.voice = v;
-      u.rate = slow ? 0.6 : 0.9;
+      u.rate = slow ? 0.6 : 0.85;
       u.onboundary = (e) => { if (gen === my && onBoundary) onBoundary(e.charIndex || 0); };
       u.onend = () => resolve(gen === my ? "ok" : "stopped");
       u.onerror = () => resolve(gen === my ? "error" : "stopped");

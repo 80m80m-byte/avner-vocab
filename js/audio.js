@@ -81,7 +81,7 @@ const AudioPlayer = (() => {
       u.lang = lang === "he" ? "he-IL" : "en-US";
       const v = pickVoice(lang);
       if (v) u.voice = v;
-      u.rate = 0.9;
+      u.rate = 0.85;
       u.onend = () => {
         if (gen === my) resolve("speech");
       };

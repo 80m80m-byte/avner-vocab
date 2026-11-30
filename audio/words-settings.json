@@ -1,0 +1,7 @@
+{
+  "en_voice": "en-US-AvaMultilingualNeural",
+  "he_voice": "he-IL-HilaNeural",
+  "rate": "-15%",
+  "process": "trim-pad-loudnorm-v1",
+  "loudnorm_I": -16.0
+}

@@ -57,10 +57,8 @@ WORDS = [
     ("nurse", "nurse", "אחות"),
 ]
 
-EN_VOICE = "en-US-JennyNeural"
-HE_VOICE = "he-IL-HilaNeural"
-# Slightly slower so a child can hear clearly
-RATE = "-10%"
+from audio_process import EN_VOICE, HE_VOICE, RATE, process_mp3, SETTINGS
+
 
 async def save_one(text, voice, path):
     import edge_tts
@@ -73,7 +71,8 @@ async def save_one(text, voice, path):
             size = path.stat().st_size
             if size < 500:
                 raise RuntimeError(f"file too small: {size} bytes")
-            return size
+            process_mp3(path)
+            return path.stat().st_size
         except Exception as e:
             last_err = e
             if path.exists():
@@ -124,7 +123,8 @@ async def main():
             if not p.exists() or p.stat().st_size < 500:
                 missing.append(str(p))
     print("---")
-    print(f"words={len(WORDS)} missing={len(missing)}")
+    (ROOT / "audio" / "words-settings.json").write_text(__import__("json").dumps(SETTINGS, indent=2) + "\n")
+    print(f"words={len(WORDS)} missing={len(missing)} voices={EN_VOICE}/{HE_VOICE} rate={RATE}")
     for m in missing:
         print("MISSING", m)
 

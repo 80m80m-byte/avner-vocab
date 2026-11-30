@@ -139,7 +139,7 @@ const Mascot = (() => {
       if (!window.speechSynthesis || !text) { resolve(); return; }
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "he-IL";
-      u.rate = 0.9;
+      u.rate = 0.85;
       const voices = speechSynthesis.getVoices() || [];
       const v = voices.find((x) => (x.lang || "").toLowerCase().startsWith("he"));
       if (v) u.voice = v;

@@ -6,8 +6,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "audio" / "mascot" / "he"
 OUT.mkdir(parents=True, exist_ok=True)
-VOICE = "he-IL-HilaNeural"
-RATE = "-10%"
+from audio_process import HE_VOICE as VOICE, RATE, process_mp3, SETTINGS
+
 
 # Keep in sync with js/mascot.js PHRASES
 PHRASES = {
@@ -36,19 +36,30 @@ PHRASES = {
 
 async def synth(text, path):
     import edge_tts
-    comm = edge_tts.Communicate(text, VOICE, rate=RATE)
-    await comm.save(str(path))
+    last = None
+    for attempt in range(4):
+        try:
+            comm = edge_tts.Communicate(text, VOICE, rate=RATE)
+            await comm.save(str(path))
+            if path.stat().st_size < 500:
+                raise RuntimeError("too small")
+            process_mp3(path)
+            return path.stat().st_size
+        except Exception as e:
+            last = e
+            if path.exists():
+                path.unlink()
+            await asyncio.sleep(0.8 * (attempt + 1))
+    raise last
 
 async def main():
     for key, text in PHRASES.items():
         path = OUT / f"{key}.mp3"
-        if path.exists() and path.stat().st_size > 1000:
-            print("skip", key)
-            continue
         print("gen", key)
-        await synth(text, path)
-        print(" ", path.stat().st_size, "bytes")
-        await asyncio.sleep(0.8)
+        size = await synth(text, path)
+        print(" ", size, "bytes")
+        await asyncio.sleep(0.35)
+    (OUT / "settings.json").write_text(__import__("json").dumps(SETTINGS, indent=2) + "\n")
 
 if __name__ == "__main__":
     asyncio.run(main())
