@@ -46,9 +46,14 @@ function wordList() {
 }
 
 /* ---------- confetti ---------- */
+function reducedMotion() {
+  return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 function confetti() {
   const c = document.getElementById("confetti");
   if (!c) return;
+  if (reducedMotion()) return;
   const ctx = c.getContext("2d");
   const dpr = window.devicePixelRatio || 1;
   c.width = innerWidth * dpr;
@@ -124,6 +129,20 @@ function dots(level) {
 }
 
 /* ---------- views ---------- */
+
+function guideBar(id, mood) {
+  if (!window.Mascot) return "";
+  return Mascot.bar(id, mood ? { mood } : undefined);
+}
+
+function choiceGuide(pack) {
+  if (!pack || !pack.questions) return guideBar(state.view === "test" ? "test" : state.view);
+  const q = pack.questions[pack.index];
+  if (q && q.done) return guideBar(q.ok ? "correct" : "wrong", q.ok ? "happy" : "sad");
+  const key = state.view === "test" ? "test" : (q && q.type === "listen" ? "listen" : q && q.type === "spell" ? "spell" : state.view);
+  return guideBar(key);
+}
+
 function viewHome() {
   const mastered = Store.masteredCount();
   const pct = Math.round((mastered / WORDS.length) * 100);
@@ -133,7 +152,7 @@ function viewHome() {
     <div>
       ${topbar("")}
       <header class="hero">
-        <div class="hero-badge" aria-hidden="true">💎</div>
+        ${window.Mascot ? Mascot.hero() : '<div class="hero-badge" aria-hidden="true">💎</div>'}
         <h1>אוצר המילים של אבנר</h1>
         <div class="sub en">Think About It — פרק 1</div>
       </header>
@@ -203,6 +222,7 @@ function viewLearn() {
   const node = el(`
     <div>
       ${topbar("ללמוד", "home")}
+      ${guideBar("learn")}
       <div class="learn-meta">מילה ${state.learnIndex + 1} מתוך ${list.length} · ${dots(Store.mastery(w.id))}</div>
       <div class="flip-wrap ${flipped}" id="flashcard">
         <div class="flip-inner">
@@ -479,10 +499,11 @@ function viewChoice(pack, title, back) {
   const node = el(`
     <div>
       ${topbar(title, "home")}
+      ${choiceGuide(pack)}
       <div class="learn-meta">${state.view === "test" ? `שאלה ${pack.index + 1} מתוך ${pack.questions.length}` : `שאלה ${pack.index + 1} מתוך ${pack.questions.length} · נכון ${pack.correct}`}</div>
       ${state.view === "test" ? `<div class="bar test-bar" role="progressbar" aria-valuenow="${pack.index + 1}" aria-valuemax="${pack.questions.length}"><span style="width:${Math.round(((pack.index + (q.done ? 1 : 0)) / pack.questions.length) * 100)}%"></span></div>
       <div class="test-tools"><span>נכון ${pack.correct}</span><button type="button" class="text-link" onclick="Actions.confirmNewTest()">התחל מחדש</button></div>` : ""}
-      <div class="prompt-card">${prompt}</div>
+      <div class="prompt-card${locked && q.ok ? " pop-ok" : ""}${locked && !q.ok ? " shake" : ""}${!locked && isSpell && q.hint ? " shake" : ""}">${prompt}</div>
       ${body}
       ${fb}
     </div>`);
@@ -530,6 +551,7 @@ function viewRecap(pack, title) {
   return el(`
     <div>
       ${topbar(title, "home")}
+      ${guideBar("recap", "happy")}
       <div class="round-recap">
         <div class="big">${perfect ? "🎉" : "🌟"}</div>
         <h2>${msg}</h2>
@@ -549,6 +571,7 @@ function viewMemory() {
     return el(`
       <div>
         ${topbar("זיכרון", "home")}
+        ${guideBar("recap", "happy")}
         <div class="round-recap">
           <div class="big">🧠</div>
           <h2>כל הכבוד, אבנר!</h2>
@@ -563,6 +586,7 @@ function viewMemory() {
   return el(`
     <div>
       ${topbar("זיכרון", "home")}
+      ${guideBar("memory")}
       <div class="stats-row">
         <span>מהלכים: ${m.moves}</span>
         <span>זוגות: <span dir="ltr">${m.matched.size / 2} / ${m.pairs}</span></span>
@@ -596,6 +620,7 @@ function viewList() {
   const node = el(`
     <div>
       ${topbar("כל המילים", "home")}
+      ${guideBar("list")}
       <input class="search" id="wordSearch" type="search" placeholder="חיפוש באנגלית או בעברית" value="${escapeAttr(state.listQuery || "")}">
       <div id="wordRows"></div>
     </div>`);
@@ -921,6 +946,11 @@ function render() {
     case "list": node = viewList(); break;
     case "blog": node = Blog.view(); break;
     default: node = viewHome();
+  }
+  const viewKey = state.view + (state.view === "blog" && window.Blog && Blog.state ? ":" + (Blog.state.screen || "hub") : "") + (state.view === "learn" ? "" : "");
+  if (viewKey !== render.lastKey) {
+    node.classList.add("view-enter");
+    render.lastKey = viewKey;
   }
   app.replaceChildren(node);
   const modal = viewModal();

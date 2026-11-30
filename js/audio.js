@@ -164,5 +164,5 @@ const AudioPlayer = (() => {
     });
   }
 
-  return { play, playBoth, playSentence, stop, loadVoices };
+  return { play, playBoth, playSentence, stop, loadVoices, playFile };
 })();

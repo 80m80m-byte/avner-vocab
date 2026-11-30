@@ -324,13 +324,31 @@ function readSentence(rkey, s, opts) {
   </div>`;
 }
 
+function blogGuide() {
+  if (!window.Mascot) return "";
+  const Q = BS.quiz;
+  if ((BS.screen === "quiz-model" || BS.screen === "quiz-mine") && Q && Q.pick) {
+    const q = Q.qs[Q.i];
+    const ok = q && Q.pick === q.answer;
+    return Mascot.bar(ok ? "correct" : "wrong", { mood: ok ? "happy" : "sad" });
+  }
+  const map = {
+    hub: "blog-hub", facts: "blog-facts", complete: "blog-complete", ending: "blog-ending",
+    myblog: "blog-myblog", notebook: "blog-notebook", practice: "blog-practice",
+    punct: "blog-punct", reading: "blog-reading", "quiz-model": "blog-quiz", "quiz-mine": "blog-quiz"
+  };
+  const id = map[BS.screen] || "blog-hub";
+  return Mascot.bar(id);
+}
+
 function header(title, back) {
   const slow = BlogStore.get().slow;
   return `<div class="topbar">
     <button class="icon-btn" type="button" aria-label="חזרה" onclick="BlogUI.back('${back || "hub"}')">➜</button>
     <div class="top-title">${title}</div>
     <button class="pill slow-toggle${slow ? " on" : ""}" type="button" onclick="BlogUI.toggleSlow()" aria-pressed="${slow}">🐢 ${slow ? "לאט" : "רגיל"}</button>
-  </div>`;
+  </div>
+  ${blogGuide()}`;
 }
 
 function tileHtml(t, opts) {
@@ -381,7 +399,6 @@ function vHub() {
   return `<div>
     ${header("הבלוג שלי", "home")}
     <header class="hero small">
-      <div class="hero-badge" aria-hidden="true">✍️</div>
       <h1>כותבים בלוג על עצמנו</h1>
       <div class="sub" dir="ltr">Write a blog about yourself · Unit 1 Part 4</div>
     </header>
