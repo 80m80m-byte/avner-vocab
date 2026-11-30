@@ -30,6 +30,7 @@ function el(html) {
 
 function go(view, extra) {
   AudioPlayer.stop();
+  if (window.BlogAudio) BlogAudio.stop();
   state.view = view;
   state.modal = null;
   if (extra) Object.assign(state, extra);
@@ -155,6 +156,7 @@ function viewHome() {
              <span><strong>מילים שצריך לחזק</strong><span>${weak.length} מילים מחכות לחזרה</span></span>
            </button>`
         : ""}
+      ${typeof blogEntryHtml === "function" ? blogEntryHtml() : ""}
       ${testBannerHtml()}
       <div class="modes">
         <button class="mode ocean" type="button" onclick="Actions.go('learn', {learnFilter:'all', learnIndex:0, learnFlipped:false, lastLearnId:null})">
@@ -917,6 +919,7 @@ function render() {
     case "test": node = viewChoice(state.test, "מבחן"); break;
     case "memory": node = viewMemory(); break;
     case "list": node = viewList(); break;
+    case "blog": node = Blog.view(); break;
     default: node = viewHome();
   }
   app.replaceChildren(node);
